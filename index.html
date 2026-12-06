@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ジム活動歴 蓄積管理ツール</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+        /* Custom scrollbar for tables */
+        .table-container::-webkit-scrollbar {
+            height: 6px;
+        }
+        .table-container::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 pb-12">
+    <!-- Header -->
+    <header class="bg-indigo-600 text-white shadow-md mb-6">
+        <div class="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8 flex justify-between items-center">
+            <h1 class="text-xl sm:text-2xl font-bold flex items-center gap-2">
+                <i class="fa-solid fa-dumbbell"></i>
+                ジム活動歴 蓄積管理ツール
+            </h1>
+            <span class="text-xs sm:text-sm bg-indigo-700 px-3 py-1 rounded-full text-indigo-100" id="currentDateDisplay"></span>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+        
+        <!-- 音声入力コントロールエリア -->
+        <section class="bg-gradient-to-r from-indigo-500 to-purple-600 rounded-xl shadow-md p-4 text-white">
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <button id="voiceBtn" onclick="toggleVoiceRecognition()" class="w-12 h-12 bg-white text-indigo-600 rounded-full flex items-center justify-center text-xl shadow-md hover:bg-indigo-50 transition-all focus:outline-none ring-4 ring-indigo-300">
+                        <i class="fa-solid fa-microphone" id="micIcon"></i>
+                    </button>
+                    <div>
+                        <h3 class="font-bold text-base sm:text-lg">音声入力サポート</h3>
+                        <p class="text-xs sm:text-sm text-indigo-100" id="voiceStatus">ボタンを押して話しかけてください (例: 「水泳 500メートル」「ラン 30分」)</p>
+                    </div>
+                </div>
+                <div id="voiceTranscript" class="text-xs italic bg-black/20 px-3 py-2 rounded w-full sm:w-auto max-w-md truncate hidden">
+                    認識結果: <span id="transcriptText">...</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 入力エリア -->
+        <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-6">
+            <div class="flex items-center justify-between border-b pb-3 mb-4">
+                <h2 class="text-lg font-bold text-slate-700 flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square text-indigo-600"></i>
+                    本日の運動データ入力 / 編集
+                </h2>
+                <div class="flex gap-2">
+                    <button onclick="resetInputForm()" class="px-3 py-1.5 text-xs sm:text-sm bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium rounded-lg transition border border-slate-300 flex items-center gap-1">
+                        <i class="fa-solid fa-rotate-right"></i>
+                        （1）値リセット
+                    </button>
+                    <button onclick="saveCurrentRow()" class="px-4 py-1.5 text-xs sm:text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg shadow-sm transition flex items-center gap-1">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        保存する
+                    </button>
+                </div>
+            </div>
+
+            <!-- 1行入力フォーム (日付 + 5セット) -->
+            <form id="entryForm" onsubmit="event.preventDefault(); saveCurrentRow();" class="space-y-4">
+                <div class="flex flex-col lg:flex-row items-start lg:items-center gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    
+                    <!-- ① 日付欄 -->
+                    <div class="w-full lg:w-48 shrink-0">
+                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">① 日付</label>
+                        <input type="date" id="inputDate" onchange="onDateChange()" class="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2.5 shadow-sm font-semibold">
+                    </div>
+
+                    <!-- ②③ 5セット並列入力エリア -->
+                    <div class="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+                        
+                        <!-- セット 1 -->
+                        <div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm relative group">
+                            <span class="absolute top-2 right-2 text-[10px] font-bold bg-slate-100 text-slate-400 px-1.5 py-0.5 rounded">Set 1</span>
+                            <div class="space-y-2">
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-500">運動の種類</label>
+                                    <select id="type_0" class="w-full mt-1 bg-slate-50 border border-slate-300 text-slate-700 text-xs rounded p-1.5 focus:ring-indigo-500 focus:border-indigo-500">
+                                        <option value="未定">未定</option>
+                                        <option value="水泳">水泳</option>
+                                        <option value="ラン">ラン</option>
+                                        <option value="筋トレ">筋トレ</option>
+                                        <option value="マット整体">マット整体</option>
+                                        <option value="その他">その他</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-500">量・時間 (値+単位)</label>
+                                    <div class="flex gap-1 mt-1">
+                                        <input type="text" id="val_0" placeholder="例: 999m / 99分" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded p-1.5 focus:ring-indigo-500 focus:border-indigo-500">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- セット 2 -->
+                        <div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm relative group">
+                            <span class="absolute top-2 right-2 text-[10px] font-bold bg-slate-100 text-slate-400 px-1.5 py-0.5 rounded">Set 2</span>
+                            <div class="space-y-2">
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-500">運動の種類</label>
+                                    <select id="type_1" class="w-full mt-1 bg-slate-50 border border-slate-300 text-slate-700 text-xs rounded p-1.5 focus:ring-indigo-500 focus:border-indigo-500">
+                                        <option value="未定">未定</option>
+                                        <option value="水泳">水泳</option>
+                                        <option value="ラン">ラン</option>
+                                        <option value="筋トレ">筋トレ</option>
+                                        <option value="マット整体">マット整体</option>
+                                        <option value="その他">その他</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-500">量・時間 (値+単位)</label>
+                                    <div class="flex gap-1 mt-1">
+                                        <input type="text" id="val_1" placeholder="例: 999m / 99分" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded p-1.5 focus:ring-indigo-500 focus:border-indigo-500">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- セット 3 -->
+                        <div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm relative group">
+                            <span class="absolute top-2 right-2 text-[10px] font-bold bg-slate-100 text-slate-400 px-1.5 py-0.5 rounded">Set 3</span>
+                            <div class="space-y-2">
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-500">運動の種類</label>
+                                    <select id="type_2" class="w-full mt-1 bg-slate-50 border border-slate-300 text-slate-700 text-xs rounded p-1.5 focus:ring-indigo-500 focus:border-indigo-500">
+                                        <option value="未定">未定</option>
+                                        <option value="水泳">水泳</option>
+                                        <option value="ラン">ラン</option>
+                                        <option value="筋トレ">筋トレ</option>
+                                        <option value="マット整体">マット整体</option>
+                                        <option value="その他">その他</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-500">量・時間 (値+単位)</label>
+                                    <div class="flex gap-1 mt-1">
+                                        <input type="text" id="val_2" placeholder="例: 99分" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded p-1.5 focus:ring-indigo-500 focus:border-indigo-500">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- セット 4 (マット整体対応) -->
+                        <div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm relative group">
+                            <span class="absolute top-2 right-2 text-[10px] font-bold bg-slate-100 text-slate-400 px-1.5 py-0.5 rounded">Set 4</span>
+                            <div class="space-y-2">
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-500">運動の種類</label>
+                                    <select id="type_3" class="w-full mt-1 bg-slate-50 border border-slate-300 text-slate-700 text-xs rounded p-1.5 focus:ring-indigo-500 focus:border-indigo-500">
+                                        <option value="未定">未定</option>
+                                        <option value="水泳">水泳</option>
+                                        <option value="ラン">ラン</option>
+                                        <option value="筋トレ">筋トレ</option>
+                                        <option value="マット整体">マット整体</option>
+                                        <option value="その他">その他</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-500">量・時間 (値+単位)</label>
+                                    <div class="flex gap-1 mt-1">
+                                        <input type="text" id="val_3" placeholder="例: 99分" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded p-1.5 focus:ring-indigo-500 focus:border-indigo-500">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- セット 5 (予備) -->
+                        <div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm relative group">
+                            <span class="absolute top-2 right-2 text-[10px] font-bold bg-slate-100 text-slate-400 px-1.5 py-0.5 rounded">Set 5 (予備)</span>
+                            <div class="space-y-2">
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-500">運動の種類</label>
+                                    <select id="type_4" class="w-full mt-1 bg-slate-50 border border-slate-300 text-slate-700 text-xs rounded p-1.5 focus:ring-indigo-500 focus:border-indigo-500">
+                                        <option value="未定">未定</option>
+                                        <option value="水泳">水泳</option>
+                                        <option value="ラン">ラン</option>
+                                        <option value="筋トレ">筋トレ</option>
+                                        <option value="マット整体">マット整体</option>
+                                        <option value="その他">その他</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-500">量・時間 (値+単位)</label>
+                                    <div class="flex gap-1 mt-1">
+                                        <input type="text" id="val_4" placeholder="例: 未定 / 自由記入" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-xs rounded p-1.5 focus:ring-indigo-500 focus:border-indigo-500">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </form>
+        </section>
+
+        <!-- アクションボタンエリア & 蓄積一覧 -->
+        <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b pb-3">
+                <h2 class="text-lg font-bold text-slate-700 flex items-center gap-2">
+                    <i class="fa-solid fa-list-check text-indigo-600"></i>
+                    履歴一覧 (1行表示)
+                </h2>
+                <button onclick="toggleWeeklyMatrix()" class="px-4 py-2 text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow transition flex items-center gap-2">
+                    <i class="fa-solid fa-table-cells"></i>
+                    （２）１週間の結果を値の行列で出力
+                </button>
+            </div>
+
+            <!-- テーブル表示 (1行形式) -->
+            <div class="overflow-x-auto table-container">
+                <table class="w-full text-left border-collapse min-w-[850px]">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-600 text-xs uppercase font-semibold">
+                            <th class="py-3 px-4 rounded-l-lg w-28">① 日付</th>
+                            <th class="py-3 px-4">② 運動1</th>
+                            <th class="py-3 px-4">③ 運動2</th>
+                            <th class="py-3 px-4">④ 運動3</th>
+                            <th class="py-3 px-4">⑤ 運動4</th>
+                            <th class="py-3 px-4 rounded-r-lg">⑥ 運動5 (予備)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody" class="divide-y divide-slate-100 text-sm">
+                        <!-- JSで動的生成 -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- (2) 1週間の結果：行列出力表示エリア -->
+        <section id="weeklyMatrixSection" class="bg-white rounded-xl shadow-sm border border-emerald-200 p-4 sm:p-6 space-y-4 hidden">
+            <div class="flex items-center justify-between border-b border-emerald-100 pb-3">
+                <h2 class="text-lg font-bold text-emerald-800 flex items-center gap-2">
+                    <i class="fa-solid fa-chart-simple text-emerald-600"></i>
+                    直近1週間（7日間）の値の行列出力結果
+                </h2>
+                <button onclick="closeWeeklyMatrix()" class="text-slate-400 hover:text-slate-600 text-sm">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <p class="text-xs text-slate-500">※本日を含む過去7日間の運動データを行列形式で展開しています。健康上の参考に活用してください。</p>
+
+            <div class="overflow-x-auto table-container">
+                <table class="w-full text-center border-collapse text-xs sm:text-sm border border-slate-200">
+                    <thead>
+                        <tr class="bg-emerald-50 text-emerald-900 border-b border-slate-200">
+                            <th class="p-2 border-r border-slate-200 w-24">日付</th>
+                            <th class="p-2 border-r border-slate-200">水泳 (m)</th>
+                            <th class="p-2 border-r border-slate-200">ラン (分)</th>
+                            <th class="p-2 border-r border-slate-200">筋トレ (分)</th>
+                            <th class="p-2 border-r border-slate-200">マット整体 (分)</th>
+                            <th class="p-2 border-r border-slate-200">その他</th>
+                            <th class="p-2">全セッション記録</th>
+                        </tr>
+                    </thead>
+                    <tbody id="matrixTableBody" class="divide-y divide-slate-200">
+                        <!-- JSで動的生成 -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-4 right-4 bg-slate-800 text-white px-4 py-2.5 rounded-lg shadow-lg text-sm hidden transition-all duration-300 z-50 flex items-center gap-2">
+        <i class="fa-solid fa-circle-info text-indigo-400" id="toastIcon"></i>
+        <span id="toastMsg">メッセージ</span>
+    </div>
+
+    <script>
+        // Data Structure Key
+        const STORAGE_KEY = 'gym_workout_records_v1';
+
+        // State
+        let records = [];
+
+        // App Init
+        window.onload = function() {
+            loadRecords();
+            setupTodayInput();
+            renderHistoryTable();
+            displayCurrentDate();
+        };
+
+        function displayCurrentDate() {
+            const now = new Date();
+            const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' };
+            document.getElementById('currentDateDisplay').textContent = now.toLocaleDateString('ja-JP', options);
+        }
+
+        // 1. Data Load / Save
+        function loadRecords() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            if (data) {
+                try {
+                    records = JSON.parse(data);
+                } catch(e) {
+                    records = [];
+                }
+            } else {
+                // サンプルデータの作成 (過去の記録がわかるように)
+                records = generateSampleData();
+                saveRecordsToStorage();
+            }
+        }
+
+        function saveRecordsToStorage() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        }
+
+        function generateSampleData() {
+            const samples = [];
+            const today = new Date();
+            for (let i = 3; i >= 1; i--) {
+                const d = new Date(today);
+                d.setDate(d.getDate() - i);
+                const dateStr = formatDateKey(d);
+                samples.push({
+                    date: dateStr,
+                    items: [
+                        { type: '水泳', val: `${250 + i * 25}m` },
+                        { type: 'ラン', val: `${15 + i * 5}分` },
+                        { type: '筋トレ', val: `${20 + i * 10}分` },
+                        { type: 'マット整体', val: `${30}分` },
+                        { type: '未定', val: '未定' }
+                    ]
+                });
+            }
+            return samples;
+        }
+
+        function formatDateKey(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function formatDisplayDate(dateStr) {
+            if(!dateStr) return '';
+            const parts = dateStr.split('-');
+            if(parts.length === 3) {
+                return `${parts[1]}月${parts[2]}日`;
+            }
+            return dateStr;
+        }
+
+        // 2. Form Setup & Date handling
+        function setupTodayInput() {
+            const todayStr = formatDateKey(new Date());
+            const dateInput = document.getElementById('inputDate');
+            dateInput.value = todayStr;
+            
+            // Check if record for today exists
+            const existing = records.find(r => r.date === todayStr);
+            if(existing) {
+                fillFormWithData(existing);
+            } else {
+                resetInputForm(false); // don't change date
+            }
+        }
+
+        function onDateChange() {
+            const selectedDate = document.getElementById('inputDate').value;
+            const existing = records.find(r => r.date === selectedDate);
+            if (existing) {
+                fillFormWithData(existing);
+                showToast(`${formatDisplayDate(selectedDate)}の入力済みデータを読み込みました`);
+            } else {
+                resetInputForm(false);
+            }
+        }
+
+        function fillFormWithData(record) {
+            for(let i = 0; i < 5; i++) {
+                const item = record.items[i] || { type: '未定', val: '' };
+                document.getElementById(`type_${i}`).value = item.type || '未定';
+                document.getElementById(`val_${i}`).value = item.val || '';
+            }
+        }
+
+        // (1) ボタン：値リセット
+        function resetInputForm(resetDate = false) {
+            if(resetDate) {
+                document.getElementById('inputDate').value = formatDateKey(new Date());
+            }
+            for(let i = 0; i < 5; i++) {
+                document.getElementById(`type_${i}`).value = '未定';
+                document.getElementById(`val_${i}`).value = '';
+            }
+            showToast('入力値をリセットしました');
+        }
+
+        // Save row data
+        function saveCurrentRow() {
+            const dateVal = document.getElementById('inputDate').value;
+            if(!dateVal) {
+                showToast('日付を選択してください', true);
+                return;
+            }
+
+            const items = [];
+            for(let i = 0; i < 5; i++) {
+                const type = document.getElementById(`type_${i}`).value;
+                const val = document.getElementById(`val_${i}`).value.trim() || '未定';
+                items.push({ type, val });
+            }
+
+            const existingIdx = records.findIndex(r => r.date === dateVal);
+            if(existingIdx >= 0) {
+                records[existingIdx].items = items;
+            } else {
+                records.push({ date: dateVal, items });
+            }
+
+            // Sort by date descending
+            records.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            saveRecordsToStorage();
+            renderHistoryTable();
+            showToast(`${formatDisplayDate(dateVal)} の記録を保存しました`);
+        }
+
+        // Delete Row
+        function deleteRecord(dateStr) {
+            records = records.filter(r => r.date !== dateStr);
+            saveRecordsToStorage();
+            renderHistoryTable();
+            showToast('データを削除しました');
+        }
+
+        // Render History Table (1行で表示)
+        function renderHistoryTable() {
+            const tbody = document.getElementById('historyTableBody');
+            tbody.innerHTML = '';
+
+            const todayStr = formatDateKey(new Date());
+
+            // Ensure today is at the top if not present
+            let displayList = [...records];
+            const hasToday = displayList.some(r => r.date === todayStr);
+
+            if (!hasToday) {
+                // 本日分が未保存の場合は空行として先頭に表示
+                displayList.unshift({
+                    date: todayStr,
+                    isPlaceholder: true,
+                    items: [
+                        { type: '未定', val: '-' },
+                        { type: '未定', val: '-' },
+                        { type: '未定', val: '-' },
+                        { type: '未定', val: '-' },
+                        { type: '未定', val: '-' }
+                    ]
+                });
+            }
+
+            displayList.forEach(row => {
+                const tr = document.createElement('tr');
+                const isToday = row.date === todayStr;
+
+                if (isToday) {
+                    tr.className = "bg-indigo-50/60 hover:bg-indigo-50 font-medium";
+                } else {
+                    tr.className = "hover:bg-slate-50";
+                }
+
+                // 日付セル
+                let html = `
+                    <td class="py-3 px-4 font-semibold text-slate-800">
+                        <div class="flex items-center gap-2">
+                            <span>${formatDisplayDate(row.date)}</span>
+                            ${isToday ? '<span class="text-[10px] bg-indigo-600 text-white px-1.5 py-0.5 rounded">本日</span>' : ''}
+                        </div>
+                    </td>
+                `;
+
+                // 5セット項目
+                for(let i = 0; i < 5; i++) {
+                    const item = row.items[i] || { type: '未定', val: '-' };
+                    const isUnset = item.type === '未定' && (item.val === '-' || item.val === '未定' || !item.val);
+                    
+                    html += `
+                        <td class="py-3 px-4">
+                            <div class="flex items-center gap-1.5 ${isUnset ? 'text-slate-400' : 'text-slate-700'}">
+                                <span class="px-2 py-0.5 rounded text-xs ${getTypeBadgeColor(item.type)}">${item.type}</span>
+                                <span class="font-mono text-xs">${item.val || '未定'}</span>
+                            </div>
+                        </td>
+                    `;
+                }
+
+                // 操作ボタン
+                html += `
+                    <td class="py-3 px-4 text-right">
+                        ${!row.isPlaceholder ? `
+                            <button onclick="editRow('${row.date}')" class="text-xs text-indigo-600 hover:text-indigo-800 mr-2" title="編集">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button onclick="deleteRecord('${row.date}')" class="text-xs text-red-500 hover:text-red-700" title="削除">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        ` : `
+                            <span class="text-xs text-slate-400 italic">未入力</span>
+                        `}
+                    </td>
+                `;
+
+                tr.innerHTML = html;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function getTypeBadgeColor(type) {
+            switch(type) {
+                case '水泳': return 'bg-cyan-100 text-cyan-800';
+                case 'ラン': return 'bg-orange-100 text-orange-800';
+                case '筋トレ': return 'bg-purple-100 text-purple-800';
+                case 'マット整体': return 'bg-teal-100 text-teal-800';
+                case 'その他': return 'bg-emerald-100 text-emerald-800';
+                default: return 'bg-slate-100 text-slate-500';
+            }
+        }
+
+        function editRow(dateStr) {
+            document.getElementById('inputDate').value = dateStr;
+            onDateChange();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // (2) 1週間の結果を値の行列で出力
+        function toggleWeeklyMatrix() {
+            const section = document.getElementById('weeklyMatrixSection');
+            if(section.classList.contains('hidden')) {
+                renderWeeklyMatrix();
+                section.classList.remove('hidden');
+                section.scrollIntoView({ behavior: 'smooth' });
+            } else {
+                section.classList.add('hidden');
+            }
+        }
+
+        function closeWeeklyMatrix() {
+            document.getElementById('weeklyMatrixSection').classList.add('hidden');
+        }
+
+        function renderWeeklyMatrix() {
+            const tbody = document.getElementById('matrixTableBody');
+            tbody.innerHTML = '';
+
+            // 過去7日間（本日含む）の日付配列を作成
+            const days = [];
+            const today = new Date();
+            for(let i = 0; i < 7; i++) {
+                const d = new Date(today);
+                d.setDate(d.getDate() - i);
+                days.push(formatDateKey(d));
+            }
+
+            days.forEach(dayStr => {
+                const record = records.find(r => r.date === dayStr);
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50";
+
+                let swimVal = '-';
+                let runVal = '-';
+                let gymVal = '-';
+                let matVal = '-';
+                let otherVal = '-';
+                let allSummary = [];
+
+                if(record && record.items) {
+                    record.items.forEach(item => {
+                        if(item.type !== '未定' && item.val && item.val !== '未定') {
+                            allSummary.push(`${item.type}:${item.val}`);
+                            if(item.type === '水泳') swimVal = item.val;
+                            else if(item.type === 'ラン') runVal = item.val;
+                            else if(item.type === '筋トレ') gymVal = item.val;
+                            else if(item.type === 'マット整体') matVal = item.val;
+                            else if(item.type === 'その他') otherVal = item.val;
+                        }
+                    });
+                }
+
+                tr.innerHTML = `
+                    <td class="p-2.5 font-medium text-slate-700 border-r border-slate-200 bg-slate-50">${formatDisplayDate(dayStr)}</td>
+                    <td class="p-2.5 border-r border-slate-200 font-mono ${swimVal !== '-' ? 'font-bold text-cyan-700 bg-cyan-50/30' : 'text-slate-400'}">${swimVal}</td>
+                    <td class="p-2.5 border-r border-slate-200 font-mono ${runVal !== '-' ? 'font-bold text-orange-700 bg-orange-50/30' : 'text-slate-400'}">${runVal}</td>
+                    <td class="p-2.5 border-r border-slate-200 font-mono ${gymVal !== '-' ? 'font-bold text-purple-700 bg-purple-50/30' : 'text-slate-400'}">${gymVal}</td>
+                    <td class="p-2.5 border-r border-slate-200 font-mono ${matVal !== '-' ? 'font-bold text-teal-700 bg-teal-50/30' : 'text-slate-400'}">${matVal}</td>
+                    <td class="p-2.5 border-r border-slate-200 font-mono ${otherVal !== '-' ? 'font-bold text-emerald-700 bg-emerald-50/30' : 'text-slate-400'}">${otherVal}</td>
+                    <td class="p-2.5 text-left text-xs text-slate-600">${allSummary.length > 0 ? allSummary.join(', ') : '<span class="text-slate-300">記録なし</span>'}</td>
+                `;
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Voice Recognition (Web Speech API)
+        let recognition = null;
+        let isListening = false;
+
+        function toggleVoiceRecognition() {
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                showToast('お使いのブラウザは音声入力に対応していません。', true);
+                return;
+            }
+
+            if(isListening) {
+                stopVoiceRecognition();
+            } else {
+                startVoiceRecognition();
+            }
+        }
+
+        function startVoiceRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.lang = 'ja-JP';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            const micIcon = document.getElementById('micIcon');
+            const voiceStatus = document.getElementById('voiceStatus');
+            const transcriptContainer = document.getElementById('voiceTranscript');
+            const transcriptText = document.getElementById('transcriptText');
+
+            recognition.onstart = function() {
+                isListening = true;
+                micIcon.className = "fa-solid fa-microphone-slash text-red-500 animate-pulse";
+                voiceStatus.textContent = "音声聞き取り中... 話しかけてください";
+                transcriptContainer.classList.remove('hidden');
+                transcriptText.textContent = "...";
+            };
+
+            recognition.onresult = function(event) {
+                const text = event.results[0][0].transcript;
+                transcriptText.textContent = text;
+                parseVoiceToForm(text);
+            };
+
+            recognition.onerror = function(event) {
+                showToast('音声認識エラー: ' + event.error, true);
+                stopVoiceRecognition();
+            };
+
+            recognition.onend = function() {
+                stopVoiceRecognition();
+            };
+
+            recognition.start();
+        }
+
+        function stopVoiceRecognition() {
+            isListening = false;
+            const micIcon = document.getElementById('micIcon');
+            const voiceStatus = document.getElementById('voiceStatus');
+            micIcon.className = "fa-solid fa-microphone text-indigo-600";
+            voiceStatus.textContent = "ボタンを押して話しかけてください (例: 「水泳 500メートル」「マット整体 30分」)";
+            if(recognition) {
+                recognition.stop();
+            }
+        }
+
+        // 簡単な音声キーワード解析
+        function parseVoiceToForm(text) {
+            // 全角英数や大文字を小文字・半角に正規化
+            let normalizedText = text
+                .replace(/[Ａ-Ｚａ-ｚ０-９]/g, function(s) {
+                    return String.fromCharCode(s.charCodeAt(0) - 0xfee0);
+                })
+                .toLowerCase();
+
+            // 単位・文字の置換（メートル/米/m -> m, 分/min -> 分）
+            normalizedText = normalizedText
+                .replace(/(メートル|米)/g, 'm')
+                .replace(/(分|min)/g, '分')
+                .replace(/(キロ|kg)/g, 'kg');
+
+            // 複数セット抽出のためのマッチングパターン（例: "水泳 300m", "マット整体 45分" など）
+            const tokenRegex = /(水泳|スイム|ラン|走|筋トレ|ウエイト|ワークアウト|マット整体|整体|マット|その他)\s*(\d+)\s*(m|分|kg)?/g;
+            
+            let match;
+            const extractedItems = [];
+
+            while ((match = tokenRegex.exec(normalizedText)) !== null) {
+                let rawType = match[1];
+                let num = match[2];
+                let unit = match[3] || '';
+
+                // 種別名の統一
+                let type = 'その他';
+                if (rawType.includes('水泳') || rawType.includes('スイム')) type = '水泳';
+                else if (rawType.includes('ラン') || rawType.includes('走')) type = 'ラン';
+                else if (rawType.includes('筋トレ') || rawType.includes('ウエイト') || rawType.includes('ワークアウト')) type = '筋トレ';
+                else if (rawType.includes('マット整体') || rawType.includes('整体') || rawType.includes('マット')) type = 'マット整体';
+
+                // 単位の補完
+                if (!unit) {
+                    if (type === '水泳') unit = 'm';
+                    else unit = '分';
+                }
+
+                extractedItems.push({ type, val: `${num}${unit}` });
+            }
+
+            // マッチする連続パターンがなかった場合の単一フォールバック処理
+            if (extractedItems.length === 0) {
+                let type = '未定';
+                if (normalizedText.includes('水泳') || normalizedText.includes('スイム')) type = '水泳';
+                else if (normalizedText.includes('ラン') || normalizedText.includes('走')) type = 'ラン';
+                else if (normalizedText.includes('筋トレ') || normalizedText.includes('ウエイト') || normalizedText.includes('ワークアウト')) type = '筋トレ';
+                else if (normalizedText.includes('マット整体') || normalizedText.includes('整体') || normalizedText.includes('マット')) type = 'マット整体';
+                else if (normalizedText.includes('その他')) type = 'その他';
+
+                const numMatch = normalizedText.match(/\d+/);
+                if (numMatch) {
+                    const num = numMatch[0];
+                    let unit = '分';
+                    if (normalizedText.includes('m')) unit = 'm';
+                    else if (type === '水泳') unit = 'm';
+
+                    extractedItems.push({ type, val: `${num}${unit}` });
+                }
+            }
+
+            if (extractedItems.length === 0) {
+                showToast('運動データを読み取れませんでした', true);
+                return;
+            }
+
+            // 解析したアイテムを入力欄の空きセットに順番にセット
+            let filledCount = 0;
+            let itemIdx = 0;
+
+            for (let i = 0; i < 5 && itemIdx < extractedItems.length; i++) {
+                const currentType = document.getElementById(`type_${i}`).value;
+                const currentVal = document.getElementById(`val_${i}`).value;
+
+                // 未入力の枠、または既に同じ種別がセットされている枠に挿入
+                if ((currentType === '未定' && !currentVal) || filledCount < extractedItems.length) {
+                    document.getElementById(`type_${i}`).value = extractedItems[itemIdx].type;
+                    document.getElementById(`val_${i}`).value = extractedItems[itemIdx].val;
+                    itemIdx++;
+                    filledCount++;
+                }
+            }
+
+            const summary = extractedItems.map(item => `${item.type} ${item.val}`).join(' / ');
+            showToast(`音声から ${extractedItems.length} 件の運動を入力しました (${summary})`);
+        }
+
+        // Helper Toast Notification
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMsg');
+            const toastIcon = document.getElementById('toastIcon');
+
+            toastMsg.textContent = msg;
+            if (isError) {
+                toast.className = "fixed bottom-4 right-4 bg-red-800 text-white px-4 py-2.5 rounded-lg shadow-lg text-sm transition-all duration-300 z-50 flex items-center gap-2";
+                toastIcon.className = "fa-solid fa-circle-exclamation text-red-300";
+            } else {
+                toast.className = "fixed bottom-4 right-4 bg-slate-800 text-white px-4 py-2.5 rounded-lg shadow-lg text-sm transition-all duration-300 z-50 flex items-center gap-2";
+                toastIcon.className = "fa-solid fa-circle-info text-indigo-400";
+            }
+
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
