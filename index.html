@@ -218,10 +218,21 @@
                     <i class="fa-solid fa-list-check text-indigo-600"></i>
                     履歴一覧 (1行表示)
                 </h2>
-                <button onclick="toggleWeeklyMatrix()" class="px-4 py-2 text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow transition flex items-center gap-2">
-                    <i class="fa-solid fa-table-cells"></i>
-                    （２）１週間の結果を値の行列で出力
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="exportRecords()" class="px-3 py-2 text-xs sm:text-sm bg-slate-700 hover:bg-slate-800 text-white font-medium rounded-lg shadow-sm transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-download"></i>
+                        データを出力（ダウンロード）
+                    </button>
+                    <label class="px-3 py-2 text-xs sm:text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg border border-slate-300 shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-upload"></i>
+                        復元
+                        <input type="file" id="importFile" accept=".json" onchange="importRecords(event)" class="hidden">
+                    </label>
+                    <button onclick="toggleWeeklyMatrix()" class="px-4 py-2 text-xs sm:text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow transition flex items-center gap-2">
+                        <i class="fa-solid fa-table-cells"></i>
+                        （２）１週間の結果を値の行列で出力
+                    </button>
+                </div>
             </div>
 
             <!-- テーブル表示 (1行形式) -->
@@ -446,6 +457,55 @@
             saveRecordsToStorage();
             renderHistoryTable();
             showToast('データを削除しました');
+        }
+
+        // Export Records (JSON Download)
+        function exportRecords() {
+            if (!records || records.length === 0) {
+                showToast('出力する履歴データがありません', true);
+                return;
+            }
+            const dataStr = JSON.stringify(records, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const todayStr = formatDateKey(new Date());
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `gym_workout_backup_${todayStr}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showToast('全履歴データをファイルとしてダウンロードしました');
+        }
+
+        // Import Records (JSON Restore)
+        function importRecords(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedData = JSON.parse(e.target.result);
+                    if (Array.isArray(importedData)) {
+                        records = importedData;
+                        records.sort((a, b) => new Date(b.date) - new Date(a.date));
+                        saveRecordsToStorage();
+                        setupTodayInput();
+                        renderHistoryTable();
+                        showToast(`${records.length}件の履歴データを復元しました`);
+                    } else {
+                        showToast('無効なファイル形式です', true);
+                    }
+                } catch (err) {
+                    showToast('ファイルの読み込みに失敗しました', true);
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
         }
 
         // Render History Table (1行で表示)
